@@ -1,5 +1,9 @@
 # Tests every push to main and publishes @aliendesk/chat-sdk to npm when package.json has a version npm doesn't have
 # yet. This repo is written by a sync from the Alien Desk source: change the SDK there, not here.
+#
+# Publishing uses npm Trusted publishing: npm accepts a short-lived token that GitHub issues to this workflow only
+# (id-token below), so no npm token is stored anywhere. While the package's trusted publisher is not set up on
+# npmjs.com, npm falls back to the NPM_TOKEN secret if there is one.
 name: Test and publish
 
 on:
@@ -9,18 +13,22 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm provenance: the package page links to the exact commit and workflow that built it
+  id-token: write # Trusted publishing, and provenance: the package page links to the commit and workflow that built it
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
-      - run: npm install --no-audit --no-fund
+      # Trusted publishing needs npm 11.5.1 or newer; Node 22 comes with npm 10.
+      - run: npm install -g npm@11.21.3
+      # No install scripts: nothing from a dependency runs on install. The publish step runs no package scripts either
+      # (the checks already ran in the steps above, which have no npm credentials).
+      - run: npm install --no-audit --no-fund --ignore-scripts
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
@@ -34,8 +42,4 @@ jobs:
             echo "$name@$version is already on npm: nothing to publish."
             exit 0
           fi
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::warning::NPM_TOKEN is not set in this repo's secrets, so $name@$version was not published."
-            exit 0
-          fi
-          npm publish --provenance --access public
+          npm publish --provenance --access public --ignore-scripts

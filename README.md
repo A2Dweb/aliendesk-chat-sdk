@@ -4,6 +4,8 @@ Build your own chat screen on [Alien Desk](https://aliendesk.io): the AI agent t
 
 Full guide: [Build your own chat](https://docs.aliendesk.io/guides/build-your-own-chat).
 
+**Complete reference: [`USAGE.md`](USAGE.md)**, shipped in the package (`node_modules/@aliendesk/chat-sdk/USAGE.md`). It lists every option, method, event and type, with the rules that are easy to get wrong. AI coding agents: read it before writing code with this SDK.
+
 ## Install
 
 ```bash

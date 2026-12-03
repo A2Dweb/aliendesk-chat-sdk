@@ -562,16 +562,18 @@ export function createChat(options: ChatOptions) {
     /**
      * Send a message: to the open chat, or a new one. A lost answer is retried with the same id, so the message is
      * never sent twice. The answer arrives as events (`delta`, `step`, then `message`).
+     * `human: true` always starts a new chat, straight with the team: it is handed over at once and the AI never
+     * answers it (the open chat, if any, is left as it is). Check `conversation.awaitingEmail` on the result.
      */
-    async send(text: string, opts: { conversationId?: string; clientMessageId?: string } = {}): Promise<SendResult> {
-      const id = opts.conversationId ?? current;
+    async send(text: string, opts: { conversationId?: string; clientMessageId?: string; human?: boolean } = {}): Promise<SendResult> {
+      const id = opts.human ? null : (opts.conversationId ?? current);
       const clientMessageId = opts.clientMessageId ?? newId();
       if (id) {
         const r = await retrying(() => request<SendResult>('POST', `/conversations/${enc(id)}/messages`, { text, clientMessageId }));
         current = r.conversation.id;
         return r;
       }
-      const r = await retrying(() => request<{ conversation: ChatConversation; messages: ChatMessage[] }>('POST', '/conversations', { text, clientMessageId }));
+      const r = await retrying(() => request<{ conversation: ChatConversation; messages: ChatMessage[] }>('POST', '/conversations', opts.human ? { text, clientMessageId, human: true } : { text, clientMessageId }));
       current = r.conversation.id;
       const message = r.messages.find((m) => m.kind === 'customer') ?? r.messages[r.messages.length - 1];
       return { conversation: r.conversation, message, newConversation: true };

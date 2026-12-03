@@ -175,6 +175,24 @@ test('send starts a chat, then writes to it; each message has its own clientMess
   assert.equal(chat.conversationId, null);
 });
 
+test('send with human: true always starts a new chat with the team, even with a chat open', async () => {
+  let n = 0;
+  const a = api((c) => {
+    if (c.path === '/sessions') return session(1);
+    if (c.path === '/conversations') return { conversation: conversation(`c${++n}`), messages: [message(`c${n}`, { text: c.body.text })] };
+    return { conversation: conversation('c1'), message: message('c1', { text: c.body.text }), newConversation: false };
+  });
+  const chat = make({ fetch: a.fetch });
+  await chat.send('Why did my warm-up stop?');
+  const ticket = await chat.send('Please look at my warm-up', { human: true });
+  assert.equal(ticket.newConversation, true);
+  assert.equal(chat.conversationId, 'c2');
+  const sent = a.calls.filter((c) => c.method === 'POST' && c.path !== '/sessions');
+  assert.deepEqual(sent.map((c) => c.path), ['/conversations', '/conversations']);
+  assert.equal(sent[0].body.human, undefined, 'a normal start says nothing about it');
+  assert.equal(sent[1].body.human, true);
+});
+
 test('a send with no answer, or one still in flight (409), is tried again with the same clientMessageId', async () => {
   let tries = 0;
   const a = api((c) => {

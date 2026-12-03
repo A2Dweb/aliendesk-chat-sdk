@@ -157,7 +157,7 @@ Returns a `Chat`.
 | `open(conversationId)` | `Promise<{ conversation, messages }>` | Load a chat (messages oldest first, up to 200) and make it the one `send()` writes to. |
 | `newConversation()` | `void` | The next `send()` starts a new chat. |
 | `conversationId` (getter) | `string \| null` | The chat `send()` writes to. |
-| `send(text, { conversationId?, clientMessageId? }?)` | `Promise<{ conversation, message, newConversation }>` | Send the user's message (1 to 4,000 characters). `message` is the user's own message; the answer arrives as events. `newConversation: true` when it started a chat (none open, or the open one was closed). |
+| `send(text, { conversationId?, clientMessageId?, human? }?)` | `Promise<{ conversation, message, newConversation }>` | Send the user's message (1 to 4,000 characters). `message` is the user's own message; the answer arrives as events. `newConversation: true` when it started a chat (none open, or the open one was closed). `human: true` always starts a new chat straight with your team: it is handed over at once and the AI never answers it (the open chat stays as it is). If `conversation.awaitingEmail` is `true`, ask the user for an email and call `setEmail`. |
 
 The following act on the open chat, or on the chat id passed as the last argument:
 
@@ -214,7 +214,7 @@ The following act on the open chat, or on the chat id passed as the last argumen
 | `steps` | `{ title, status }[]`: what the AI did in your product for this answer. Never arguments or results. |
 | `confirmation` | `{ status, title, fields: { label, value }[] } \| null`. `title` is null for an action without a card (the text asks). |
 | `suggestions` | Up to 3 short replies the user might send next: show them as buttons that call `send`. |
-| `offerHuman` | The AI suggests talking to a person: show a button that calls `askForPerson()`. |
+| `offerHuman` | The AI suggests talking to a person: show a button that calls `askForPerson()`. In a Chat API chat the AI never hands over by itself (not even when the user is upset or it keeps failing): it sets `offerHuman` and the user decides. |
 | `sources` | `{ title, url, articleId }[]`: help articles the answer came from. |
 | `attachments` | `{ id, name, mime, size }[]` (downloading is not in the Chat API yet). |
 | `feedback` | `{ helpful } \| null` |
@@ -254,6 +254,7 @@ Failed calls throw `ChatError` with `status` (HTTP status; `0` = no connection, 
 - Show the confirmation card only for `confirmation.status === 'awaiting_confirmation'`, and disable it after the first click.
 - `context()` and `clientTools()` come from the browser: your server must still check every action against the user's own token.
 - Never log the session token, the tool token or the identity secret.
+- A chat with the AI is private to the user: agents on your team don't see it until it is handed over (`askForPerson()`, or `send(text, { human: true })` for a new chat). Owners and admins can read it in Aliendesk, never change it. Say so where you ask the user whether to share a chat.
 
 ## Limits
 

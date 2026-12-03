@@ -518,9 +518,19 @@ export function createChat(options: ChatOptions) {
       await request('PUT', '/sessions/current/context', { clientTools: tools });
     },
 
-    /** The user's most recent chats, newest first. */
+    /** The user's 10 most recent chats and email tickets, newest first. Older ones: `conversationsPage()`. */
     async conversations(): Promise<ChatConversation[]> {
       return (await request<{ data: ChatConversation[] }>('GET', '/conversations')).data;
+    },
+
+    /**
+     * One page of the user's chats and email tickets, newest first: `limit` 1 to 50 (default 10), `cursor` the
+     * `nextCursor` of the page before. `nextCursor` is null on the last page.
+     */
+    async conversationsPage(opts: { limit?: number; cursor?: string | null } = {}): Promise<{ data: ChatConversation[]; nextCursor: string | null }> {
+      const q = [opts.limit !== undefined ? `limit=${enc(String(opts.limit))}` : '', opts.cursor ? `cursor=${enc(opts.cursor)}` : ''].filter(Boolean).join('&');
+      const r = await request<{ data: ChatConversation[]; nextCursor?: string | null }>('GET', `/conversations${q ? `?${q}` : ''}`);
+      return { data: r.data, nextCursor: r.nextCursor ?? null };
     },
 
     /** Load a chat and make it the one `send()` writes to. */

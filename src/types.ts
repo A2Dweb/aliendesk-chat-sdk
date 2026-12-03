@@ -12,6 +12,8 @@ export interface ChatConversation {
   id: string;
   /** The ticket number the team sees. */
   number: number;
+  /** `chat`: started in a chat. `email`: an email ticket of the same person; the team's replies on it also go out by email. */
+  channel: 'chat' | 'email';
   subject: string;
   status: ConversationStatus;
   stage: Stage;

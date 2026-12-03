@@ -152,7 +152,8 @@ Returns a `Chat`.
 
 | Method | Returns | |
 |---|---|---|
-| `conversations()` | `Promise<ChatConversation[]>` | The user's recent chats, newest first (up to 10). |
+| `conversations()` | `Promise<ChatConversation[]>` | The user's 10 most recent chats and email tickets, newest first. |
+| `conversationsPage({ limit?, cursor? }?)` | `Promise<{ data: ChatConversation[], nextCursor }>` | The same list a page at a time, for older ones: `limit` 1 to 50 (default 10), `cursor` is the `nextCursor` of the page before (`null` on the last page). |
 | `open(conversationId)` | `Promise<{ conversation, messages }>` | Load a chat (messages oldest first, up to 200) and make it the one `send()` writes to. |
 | `newConversation()` | `void` | The next `send()` starts a new chat. |
 | `conversationId` (getter) | `string \| null` | The chat `send()` writes to. |
@@ -222,7 +223,11 @@ The following act on the open chat, or on the chat id passed as the last argumen
 
 Step and confirmation `status`: `done`, `failed`, `unknown`, `awaiting_confirmation`, `declined`, `expired`. **`unknown`** means the change was sent to the product and no answer came back: it may or may not have happened. Tell the user to check before trying again.
 
-`ChatConversation`: `{ id, number, subject, status: 'open' | 'pending' | 'solved' | 'closed', stage: 'ai' | 'queued' | 'assigned', assignee: { name } | null, preview, unread, awaitingEmail, ratingRequested, csat: { label, submittedAt } | null, lastMessageAt, createdAt }`. `stage`: `ai` = the AI agent answers, `queued` = waiting for a person, `assigned` = a person has it.
+`ChatConversation`: `{ id, number, channel: 'chat' | 'email', subject, status: 'open' | 'pending' | 'solved' | 'closed', stage: 'ai' | 'queued' | 'assigned', assignee: { name } | null, preview, unread, awaitingEmail, ratingRequested, csat: { label, submittedAt } | null, lastMessageAt, createdAt }`. `stage`: `ai` = the AI agent answers, `queued` = waiting for a person, `assigned` = a person has it.
+
+`channel: 'email'` is an email ticket of the same person. The lists include them once the user's email is proven (`identify()` with `email` and `emailHash`): sign only an address you have verified yourself, because whoever holds it sees the tickets sent from it. `open()` and `send()` work on them like on a chat. The AI agent's answer to a message sent this way is shown in the chat only; your team's replies on an email ticket also go out by email. Label them in your list with `channel`.
+
+Events arrive for every chat of the user, not only the open one, and on every tab and device where they are signed in: use `conversationId` to decide what to show, and `conversation.unread` for a marker in your list.
 
 ### Errors
 

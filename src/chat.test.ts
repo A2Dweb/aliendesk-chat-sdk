@@ -52,6 +52,7 @@ const session = (n: number, over: Partial<ChatSession> = {}): ChatSession => ({
 const conversation = (id: string, over: Partial<ChatConversation> = {}): ChatConversation => ({
   id,
   number: 1042,
+  channel: 'chat',
   subject: 'Hello',
   status: 'open',
   stage: 'ai',

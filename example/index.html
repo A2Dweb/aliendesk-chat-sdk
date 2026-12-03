@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Own chat on Alien Desk</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; color: #1d1d1f; }
+      #status { color: #6e6e73; font-size: 13px; }
+      #log { border: 1px solid #d2d2d7; border-radius: 12px; padding: 12px; height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+      .msg { max-width: 80%; padding: 8px 12px; border-radius: 12px; background: #f2f2f7; white-space: pre-wrap; }
+      .msg.customer { align-self: flex-end; background: #0071e3; color: #fff; }
+      .msg.event, .step { align-self: center; background: none; color: #6e6e73; font-size: 13px; }
+      .card { border: 1px solid #d2d2d7; border-radius: 10px; padding: 8px 12px; }
+      form { display: flex; gap: 8px; margin-top: 12px; }
+      input { flex: 1; padding: 10px 12px; border: 1px solid #d2d2d7; border-radius: 10px; font: inherit; }
+      button { padding: 10px 16px; border: 0; border-radius: 10px; background: #0071e3; color: #fff; font: inherit; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <!--
+      A plain chat screen on the Chat API SDK.
+      - The page must be served from one of the brand's allowed domains (Brand settings, Widget, Allowed domains).
+      - KEY is the brand's public key (Brand settings, Widget). USER_ID and USER_HASH come from your server:
+        USER_HASH = HMAC-SHA256(identity secret, USER_ID), hex. Leave USER_ID empty for an anonymous visitor.
+      - Text from the chat is shown with textContent only, never as HTML.
+    -->
+    <h1>Support</h1>
+    <p id="status">Connecting…</p>
+    <div id="log" aria-live="polite"></div>
+    <form id="form">
+      <input id="text" autocomplete="off" placeholder="Ask anything, or ask me to do something" />
+      <button>Send</button>
+    </form>
+
+    <script src="https://widget.aliendesk.io/sdk.js"></script>
+    <script>
+      const KEY = 'pk_your_public_key';
+      const USER_ID = '';
+      const USER_HASH = '';
+
+      const chat = AlienDeskChat.createChat({ key: KEY });
+      const log = document.getElementById('log');
+      const shown = new Map();
+      let typing = null;
+
+      function bubble(m) {
+        let el = shown.get(m.id);
+        if (!el) {
+          el = document.createElement('div');
+          shown.set(m.id, el);
+          log.appendChild(el);
+        }
+        el.className = 'msg ' + m.kind;
+        el.textContent = m.kind === 'event' ? m.event?.type?.replace(/_/g, ' ') ?? '' : m.text;
+        if (m.confirmation) {
+          const card = document.createElement('div');
+          card.className = 'card';
+          card.textContent = (m.confirmation.title ?? 'Confirm') + ': ' + m.confirmation.fields.map((f) => f.label + ' ' + f.value).join(', ');
+          if (m.confirmation.status === 'awaiting_confirmation') {
+            for (const [label, yes] of [['Yes, go ahead', true], ['No', false]]) {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.textContent = label;
+              b.onclick = () => chat.confirm(yes, m.conversationId);
+              card.appendChild(b);
+            }
+          } else card.append(' (' + m.confirmation.status.replace(/_/g, ' ') + ')');
+          el.appendChild(card);
+        }
+        log.scrollTop = log.scrollHeight;
+      }
+
+      function showTyping(text) {
+        if (!typing) {
+          typing = document.createElement('div');
+          typing.className = 'msg ai';
+          log.appendChild(typing);
+        }
+        typing.textContent = text;
+        log.scrollTop = log.scrollHeight;
+      }
+
+      chat.on('connection', (s) => (document.getElementById('status').textContent = s === 'open' ? 'Connected' : s));
+      chat.on('delta', (d) => showTyping(d.text));
+      chat.on('step', (s) => showTyping(s.title + '…'));
+      chat.on('message', (m) => {
+        if (m.kind === 'ai' && typing) (typing.remove(), (typing = null));
+        bubble(m);
+      });
+      chat.on('message.updated', bubble);
+      chat.on('sync', (r) => r.messages.forEach(bubble));
+      chat.on('action', (a) => console.log('The AI asks this page to', a.name, a.args));
+      chat.on('error', (e) => console.warn('Chat:', e.message));
+
+      (async () => {
+        const session = USER_ID ? await chat.identify({ userId: USER_ID, userHash: USER_HASH }) : await chat.start();
+        const latest = session.conversations.find((c) => c.status !== 'closed');
+        if (latest) (await chat.open(latest.id)).messages.forEach(bubble);
+      })();
+
+      document.getElementById('form').onsubmit = async (e) => {
+        e.preventDefault();
+        const input = document.getElementById('text');
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = '';
+        const { message } = await chat.send(text);
+        bubble(message);
+      };
+    </script>
+  </body>
+</html>

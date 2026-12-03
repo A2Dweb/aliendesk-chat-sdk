@@ -1,0 +1,48 @@
+{
+  "name": "@aliendesk/chat-sdk",
+  "version": "0.1.1",
+  "description": "Build your own chat on Alien Desk: the Chat API from a browser or Node, with live events.",
+  "license": "MIT",
+  "homepage": "https://docs.aliendesk.io/guides/build-your-own-chat",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/A2Dweb/aliendesk-chat-sdk.git"
+  },
+  "bugs": "https://github.com/A2Dweb/aliendesk-chat-sdk/issues",
+  "keywords": [
+    "aliendesk",
+    "chat",
+    "support",
+    "ai",
+    "sdk",
+    "server-sent-events"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15",
+    "@types/node": "26.6.6",
+    "typescript": "5.9.3"
+  }
+}

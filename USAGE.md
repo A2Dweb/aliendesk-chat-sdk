@@ -130,6 +130,7 @@ The session token is kept in `localStorage` (key `aliendesk.chat.<publicKey>`) i
 | `storage` | `{ get, set, remove } \| null` | `localStorage` in browsers, memory elsewhere | Where the session token is kept. `null`: memory only. |
 | `stream` | `boolean` | `true` | Read live events. `false`: poll `open()` yourself. |
 | `locale` | `string` | | The user's language for a new session (`en`, `hi-IN`). |
+| `resultCards` | `boolean` | `false` | Your screen draws your product's tool results as cards. Sent every time a session is opened or resumed. See "Result cards" below. |
 | `fetch` | `typeof fetch` | global `fetch` | Your own fetch (tests, old runtimes). |
 | `retryDelaysMs` | `number[]` | `[1000, 2000, 5000, 10000, 30000]` | Waits before a reconnect or a send retry; the last one repeats. |
 
@@ -192,7 +193,7 @@ The following act on the open chat, or on the chat id passed as the last argumen
 | `message.updated` | `ChatMessage` | A message changed (confirmation answered, feedback): replace it by `id`. |
 | `conversation` | `ChatConversation` | Status, stage or assignee changed. |
 | `delta` | `{ conversationId, text }` | The AI's answer so far (the full text so far, not a fragment). Replaced by the final `message`. |
-| `step` | `{ conversationId, title, status: 'running' \| 'done' \| 'failed' }` | Something the AI does in your product ("List campaigns"). |
+| `step` | `{ conversationId, title, status: 'running' \| 'done' \| 'failed', tool, data }` | Something the AI does in your product ("List campaigns"). `tool` is your product's name for the tool (null for a built-in step); `data` is its structured result, on `done`, when `resultCards` is on (else null). |
 | `typing` | `{ conversationId, who: 'ai' \| 'agent', name, on }` | Someone is writing. |
 | `confirmation` | `{ conversationId, message }` | The AI asks the user to confirm a change: show `message.confirmation`, then `confirm(true \| false)`. |
 | `action` | `{ conversationId, name, args }` | One of your `clientTools` was triggered. Validate `args`. Fire and forget. |
@@ -211,8 +212,8 @@ The following act on the open chat, or on the chat id passed as the last argumen
 | `kind` | `customer` (the user), `ai`, `agent` (a person on the team), `event` (handed over, assigned, solved: see `event.type`). |
 | `author` | `{ type: 'contact' \| 'membership' \| 'ai' \| 'system', name }` |
 | `text` | The message. AI answers may use simple Markdown (lists, links, bold): render it with a safe Markdown renderer or as plain text. |
-| `steps` | `{ title, status }[]`: what the AI did in your product for this answer. Never arguments or results. |
-| `confirmation` | `{ status, title, fields: { label, value }[] } \| null`. `title` is null for an action without a card (the text asks). |
+| `steps` | `{ title, status, tool, data }[]`: what the AI did in your product for this answer. `tool` is your product's name for the tool (null for a built-in step); `data` is its structured result when `resultCards` was on (else null). |
+| `confirmation` | `{ status, title, fields: { label, value }[], tool, args } \| null`. `title` is null for an action without a card (the text asks). `tool` is the tool that will run; `args` its arguments as JSON (null when empty or over 8,000 characters). |
 | `suggestions` | Up to 3 short replies the user might send next: show them as buttons that call `send`. |
 | `offerHuman` | The AI suggests talking to a person: show a button that calls `askForPerson()`. In a Chat API chat the AI never hands over by itself (not even when the user is upset or it keeps failing): it sets `offerHuman` and the user decides. |
 | `sources` | `{ title, url, articleId }[]`: help articles the answer came from. |
@@ -220,6 +221,8 @@ The following act on the open chat, or on the chat id passed as the last argumen
 | `feedback` | `{ helpful } \| null` |
 | `event` | For `kind: 'event'`: `{ type, data }`. |
 | `createdAt` | ISO date. |
+
+**Result cards.** Set `resultCards: true` when your screen draws what your product's tools return (a campaign list, a stats table) as cards. A tool that returns `structuredContent` (an MCP tool with an output schema) then has that object on the `step` event and in `message.steps[].data`, up to 24,000 characters of JSON; a bigger one is left out. The AI is told the user sees the result as a card, so it gives the takeaway in a sentence or two and does not repeat the list. Draw the card from `tool` (which tool) and `data` (its shape is your product's own); ignore a step whose `data` is null. Without `resultCards` nothing changes: `tool` is still set, `data` is null, and the AI describes results in full. The data is the user's own: it is shown to them only, never to your team in Alien Desk.
 
 Step and confirmation `status`: `done`, `failed`, `unknown`, `awaiting_confirmation`, `declined`, `expired`. **`unknown`** means the change was sent to the product and no answer came back: it may or may not have happened. Tell the user to check before trying again.
 
@@ -252,6 +255,7 @@ Failed calls throw `ChatError` with `status` (HTTP status; `0` = no connection, 
 - Call `identify()` with `userHash` on every page load of a signed-in user (not only at sign-in), and `signOut()` when they sign out. Otherwise the next user on the device could see their chats.
 - When `onTokenRequest` is set, `identify()` must have been called on that page: the fresh token is sent with the last `userId` and `userHash`.
 - Show the confirmation card only for `confirmation.status === 'awaiting_confirmation'`, and disable it after the first click.
+- Chats are named by the AI: a new chat's `subject` starts as the user's first message and is replaced, after the AI's first answer, by a short name in the user's language. It arrives as a `conversation` event.
 - `context()` and `clientTools()` come from the browser: your server must still check every action against the user's own token.
 - Never log the session token, the tool token or the identity secret.
 - A chat with the AI is private to the user: agents on your team don't see it until it is handed over (`askForPerson()`, or `send(text, { human: true })` for a new chat). Owners and admins can read it in Aliendesk, never change it. Say so where you ask the user whether to share a chat.

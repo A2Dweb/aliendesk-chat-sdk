@@ -1,6 +1,6 @@
 {
   "name": "@aliendesk/chat-sdk",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Build your own chat on Alien Desk: the Chat API from a browser or Node, with live events.",
   "license": "MIT",
   "homepage": "https://docs.aliendesk.io/guides/build-your-own-chat",

@@ -28,6 +28,12 @@ export interface ChatOptions {
   stream?: boolean;
   /** The user's language for a new session (`en`, `hi-IN`). */
   locale?: string;
+  /**
+   * Your screen draws the results of your product's tools as cards. Sent every time a session is opened or resumed.
+   * Then `step` events (on `done`) and `message.steps` carry the tool's structured result as `data`, `confirmation.args`
+   * carries a pending change's arguments, and the AI keeps its answer short instead of repeating what the card shows.
+   */
+  resultCards?: boolean;
   /** Your own fetch (Node without a global fetch, tests). */
   fetch?: typeof fetch;
   /** Waits before reconnecting the stream or retrying a send, in ms; the last one repeats. Default 1, 2, 5, 10, 30 s. */
@@ -78,7 +84,8 @@ export interface ChatEventMap {
   typing: { conversationId: string; who: 'ai' | 'agent'; name: string | null; on: boolean };
   /** The AI's answer so far, while it is written. The `message` that follows replaces it. */
   delta: { conversationId: string; text: string };
-  step: { conversationId: string; title: string; status: 'running' | 'done' | 'failed' };
+  /** `tool`: your product's name for the tool (null for a built-in step). `data`: its structured result, on `done`, when `resultCards` is on. */
+  step: { conversationId: string; title: string; status: 'running' | 'done' | 'failed'; tool: string | null; data: Record<string, unknown> | null };
   /** The AI asks the user to confirm a change: show the card, then `confirm(true | false)`. */
   confirmation: { conversationId: string; message: ChatMessage };
   /** The AI asks your page to do something: one of your `clientTools`. */
@@ -254,6 +261,7 @@ export function createChat(options: ChatOptions) {
       key: options.key,
       ...(storage.get(storageKey) ? { sessionToken: storage.get(storageKey) } : {}),
       ...(options.locale ? { locale: options.locale } : {}),
+      ...(options.resultCards !== undefined ? { resultCards: options.resultCards } : {}),
       ...(user ? { user: { id: user.id, hash: user.hash } } : {}),
       ...host,
       ...extra,
@@ -432,7 +440,7 @@ export function createChat(options: ChatOptions) {
         break;
       }
       case 'ai.step':
-        emit('step', { conversationId: e.conversationId, title: e.title, status: e.status });
+        emit('step', { conversationId: e.conversationId, title: e.title, status: e.status, tool: e.tool ?? null, data: e.data ?? null });
         break;
       case 'ai.action':
         emit('action', { conversationId: e.conversationId, name: e.name, args: e.args ?? {} });

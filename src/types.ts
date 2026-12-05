@@ -32,10 +32,14 @@ export interface ChatConversation {
   createdAt: string | null;
 }
 
-/** A step the AI took in the product for this answer ("List campaigns"). Titles and outcome only. */
+/** A step the AI took in the product for this answer ("List campaigns"): title, outcome, and for a product tool its name and result. */
 export interface ChatStep {
   title: string;
   status: ToolCallStatus;
+  /** The product tool's own name (`list_campaigns`), for a tool of your product. Null for the AI's built-in steps. */
+  tool: string | null;
+  /** The tool's structured result, kept only when the session set `resultCards` and the tool returned one (up to 24,000 characters of JSON). Null otherwise. */
+  data: Record<string, unknown> | null;
 }
 
 /** A change in the product the user is asked to confirm with `confirm()`. */
@@ -45,6 +49,10 @@ export interface ChatConfirmation {
   title: string | null;
   /** The user's own request, as label and value. */
   fields: { label: string; value: string }[];
+  /** The product tool that will run (`pause_campaign`). Null when it is not known. */
+  tool: string | null;
+  /** The arguments it will run with, as JSON (up to 8,000 characters). Null when there are none to show or they are too large. */
+  args: Record<string, unknown> | null;
 }
 
 export interface ChatMessage {
@@ -82,7 +90,7 @@ export type ChatEvent =
   | { type: 'conversation.updated'; conversationId: string; conversation: ChatConversation }
   | { type: 'typing'; conversationId: string; who: 'ai' | 'agent'; name: string | null; on: boolean }
   | { type: 'ai.delta'; conversationId: string; text: string; reset: boolean }
-  | { type: 'ai.step'; conversationId: string; title: string; status: 'running' | 'done' | 'failed' }
+  | { type: 'ai.step'; conversationId: string; title: string; status: 'running' | 'done' | 'failed'; tool: string | null; data: Record<string, unknown> | null }
   | { type: 'ai.action'; conversationId: string; name: string; args: Record<string, unknown> }
   | { type: 'ai.token_request'; conversationId: string };
 

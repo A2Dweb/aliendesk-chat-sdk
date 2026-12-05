@@ -248,6 +248,27 @@ test('context and page actions set before the session go with it; afterwards the
   assert.deepEqual(a.of('PUT', '/sessions/current/context')[0].body, { context: { page: 'billing' } });
 });
 
+test('resultCards is sent every time a session is opened, also after the old one ended', async () => {
+  let opened = 0;
+  let refused = false;
+  const a = api((c) => {
+    if (c.path === '/sessions') return session(++opened);
+    if (!refused) {
+      refused = true;
+      return fail(401, 'unauthorized');
+    }
+    return { data: [] };
+  });
+  await make({ fetch: a.fetch, resultCards: true }).conversations();
+  const opens = a.of('POST', '/sessions');
+  assert.equal(opens.length, 2);
+  assert.deepEqual(opens.map((c) => c.body.resultCards), [true, true]);
+  // Not set: the field is not sent.
+  const b = api((c) => (c.path === '/sessions' ? session(1) : { data: [] }));
+  await make({ fetch: b.fetch }).conversations();
+  assert.equal('resultCards' in b.of('POST', '/sessions')[0].body, false);
+});
+
 test('live events: the answer as it is written, steps, page actions, the confirmation card, typing', async () => {
   const stream = sse();
   const a = api((c) => (c.url === STREAM_URL ? new Response(stream.body, { headers: { 'content-type': 'text/event-stream' } }) : session(1)));
@@ -261,20 +282,24 @@ test('live events: the answer as it is written, steps, page actions, the confirm
   const deltas: string[] = [];
   chat.on('delta', (d) => deltas.push(d.text));
   const step = next(chat, 'step');
+  const doneStep = next(chat, 'step', (e) => e.status === 'done');
   const action = next(chat, 'action');
   const card = next(chat, 'confirmation');
   const typing = next(chat, 'typing');
   stream.send('typing', { type: 'typing', conversationId: 'c1', who: 'ai', name: 'Nova', on: true });
   stream.send('ai.delta', { type: 'ai.delta', conversationId: 'c1', text: 'Let me ', reset: true });
   stream.send('ai.delta', { type: 'ai.delta', conversationId: 'c1', text: 'check.', reset: false });
+  // A server from before result cards sends neither field: they come out as null.
   stream.send('ai.step', { type: 'ai.step', conversationId: 'c1', title: 'List campaigns', status: 'running' });
+  stream.send('ai.step', { type: 'ai.step', conversationId: 'c1', title: 'List campaigns', status: 'done', tool: 'list_campaigns', data: { campaigns: [{ id: 'c_1' }] } });
   stream.send('ai.delta', { type: 'ai.delta', conversationId: 'c1', text: 'Found it.', reset: true });
   stream.send('ai.action', { type: 'ai.action', conversationId: 'c1', name: 'open_campaign', args: { id: 'x' } });
-  const asking = message('c1', { kind: 'ai', text: 'Pause it?', confirmation: { status: 'awaiting_confirmation', title: 'Pause campaign', fields: [{ label: 'Campaign', value: 'Diwali' }] } });
+  const asking = message('c1', { kind: 'ai', text: 'Pause it?', confirmation: { status: 'awaiting_confirmation', title: 'Pause campaign', fields: [{ label: 'Campaign', value: 'Diwali' }], tool: 'pause_campaign', args: { campaignId: 'c_1' } } });
   stream.send('message.created', { type: 'message.created', conversationId: 'c1', message: asking });
 
   assert.deepEqual(await typing, { conversationId: 'c1', who: 'ai', name: 'Nova', on: true });
-  assert.deepEqual(await step, { conversationId: 'c1', title: 'List campaigns', status: 'running' });
+  assert.deepEqual(await step, { conversationId: 'c1', title: 'List campaigns', status: 'running', tool: null, data: null });
+  assert.deepEqual(await doneStep, { conversationId: 'c1', title: 'List campaigns', status: 'done', tool: 'list_campaigns', data: { campaigns: [{ id: 'c_1' }] } });
   assert.deepEqual(await action, { conversationId: 'c1', name: 'open_campaign', args: { id: 'x' } });
   assert.equal((await card).message.id, asking.id);
   assert.deepEqual(deltas, ['Let me ', 'Let me check.', 'Found it.']);

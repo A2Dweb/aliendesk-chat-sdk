@@ -175,6 +175,22 @@ test('send starts a chat, then writes to it; each message has its own clientMess
   assert.equal(chat.conversationId, null);
 });
 
+test('confirm sends Yes or No; with Yes, the values the user changed on the card go with it', async () => {
+  const a = api((c) => (c.path === '/sessions' ? session(1) : { ok: true }));
+  const chat = make({ fetch: a.fetch });
+  await chat.confirm(true, 'c1');
+  await chat.confirm(true, 'c1', { args: { name: 'Diwali outreach' } });
+  await chat.confirm(false, 'c1', { args: { name: 'ignored' } });
+  await chat.confirm(true, 'c1', { args: {} });
+  assert.equal(chat.confirm.length, 3, 'a page tells that edits are sent from the length');
+  assert.deepEqual(a.of('POST', '/conversations/c1/confirmation').map((c) => c.body), [
+    { confirm: true },
+    { confirm: true, args: { name: 'Diwali outreach' } },
+    { confirm: false },
+    { confirm: true },
+  ]);
+});
+
 test('send with human: true always starts a new chat with the team, even with a chat open', async () => {
   let n = 0;
   const a = api((c) => {

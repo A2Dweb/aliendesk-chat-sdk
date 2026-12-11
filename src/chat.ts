@@ -587,9 +587,14 @@ export function createChat(options: ChatOptions) {
       return { conversation: r.conversation, message, newConversation: true };
     },
 
-    /** Yes or No for the change the AI asked about. A second answer does nothing. */
-    async confirm(yes: boolean, conversationId?: string): Promise<void> {
-      await request('POST', `/conversations/${enc(conversationOf(conversationId))}/confirmation`, { confirm: !!yes });
+    /**
+     * Yes or No for the change the AI asked about. A second answer does nothing. `opts.args`: with Yes, the values the
+     * user changed on the card (by argument name, as in `confirmation.args`); the change runs with them. (`opts` has
+     * no default on purpose: `confirm.length` is 3 from 0.1.8, so a page can tell that edits are sent.)
+     */
+    async confirm(yes: boolean, conversationId?: string, opts?: { args?: Record<string, unknown> }): Promise<void> {
+      const args = yes && opts?.args && typeof opts.args === 'object' && Object.keys(opts.args).length ? opts.args : undefined;
+      await request('POST', `/conversations/${enc(conversationOf(conversationId))}/confirmation`, args ? { confirm: true, args } : { confirm: !!yes });
     },
 
     /** Hand the chat to a person on the team. */

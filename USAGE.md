@@ -164,7 +164,7 @@ The following act on the open chat, or on the chat id passed as the last argumen
 
 | Method | Returns | |
 |---|---|---|
-| `confirm(yes)` | `Promise<void>` | Answer the AI's confirmation card. A second answer does nothing. |
+| `confirm(yes, conversationId?, { args? }?)` | `Promise<void>` | Answer the AI's confirmation card. A second answer does nothing. With Yes, `args` are the values the user changed on the card (see "Editable cards" below). |
 | `askForPerson()` | `Promise<{ conversation, team: { status } }>` | Hand the chat to the team. If `conversation.awaitingEmail` is `true`, ask the user for an email and call `setEmail`. |
 | `setEmail(email)` | `Promise<ChatConversation>` | Where replies go if the user leaves. |
 | `end()` | `Promise<ChatConversation>` | End the chat. |
@@ -223,6 +223,10 @@ The following act on the open chat, or on the chat id passed as the last argumen
 | `createdAt` | ISO date. |
 
 **Result cards.** Set `resultCards: true` when your screen draws what your product's tools return (a campaign list, a stats table) as cards. A tool that returns `structuredContent` (an MCP tool with an output schema) then has that object on the `step` event and in `message.steps[].data`, up to 24,000 characters of JSON; a bigger one is left out. The AI is told the user sees the result as a card, so it gives the takeaway in a sentence or two and does not repeat the list. Draw the card from `tool` (which tool) and `data` (its shape is your product's own); ignore a step whose `data` is null. Without `resultCards` nothing changes: `tool` is still set, `data` is null, and the AI describes results in full. The data is the user's own: it is shown to them only, never to your team in Alien Desk.
+
+**Editable cards.** A card you draw from `confirmation.tool` and `confirmation.args` can let the user change the values before saying yes (the name of a new campaign, the text of an email, a list of leads). Send only what they changed, by argument name: `chat.confirm(true, conversationId, { args: { name: 'Diwali outreach' } })`. The change runs with those values in place of the AI's (`null` removes an argument; a name the tool does not take is dropped; at most 8,000 characters of JSON), the AI is told what the user changed, and the message's `confirmation.args` and `fields` show what ran. Edits are sent from SDK 0.1.8 (`chat.confirm.length` is 3 from that version; older versions ignore `args`).
+
+**Changes the user asked for.** A tool of your product can run without a card when the user's own latest message asks for exactly that change ("start the campaign"): list it in the tool's `_meta` as `"io.aliendesk/runs-when-asked": true`, or with the values that may run this way, `{ "status": ["ACTIVE", "PAUSED"] }` (each named argument must have one of its values). The AI says whether the user asked; anything else still shows a card.
 
 Step and confirmation `status`: `done`, `failed`, `unknown`, `awaiting_confirmation`, `declined`, `expired`. **`unknown`** means the change was sent to the product and no answer came back: it may or may not have happened. Tell the user to check before trying again.
 
